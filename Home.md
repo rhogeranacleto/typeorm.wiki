@@ -1,229 +1,207 @@
-# Usando configuração
+# Usando Connection
 
-  - [Criando uma nova conexão a partir de um arquivo de configuração](#Criando-uma-nova-conexao-a-partir-de-um-arquivo-de-configuracao)
-  - [Usando `ormconfig.json`](#usando-ormconfigjson)
-  - [Usando `ormconfig.js`](#usando-ormconfigjs)
-  - [Usando variáveis de ambiente](#usando-variaveis-de-ambiente)
-  - [Usando `ormconfig.yml`](#usando-ormconfigyml)
-  - [Usando `ormconfig.xml`](#usando-ormconfigxml)
-  - [Sobrescrevendo as opções do ormconfig](#sobrescrevendo-as-opcoes-do-ormconfig)
+* [O que é o `Connection`](#what-is-connection)
+* [Criando uma nova Connection](#creating-a-new-connection)
+* [Usando `ConnectionManager`](#using-connectionmanager)
+* [Trabalhando com conexão](#working-with-connection)
+    
+## O que é o `Connection`
 
-## Criando uma nova conexão a partir de um arquivo de configuração
+Your interaction with the database is only possible once you setup a connection.
+TypeORM's `Connection` does not setup a database connection as it might seem, instead it sets up a connection pool.
+If you are interested in a real database connection, then refer to `QueryRunner` documentation.
+Each instance of `QueryRunner` is a separate isolated database connection.
+Connection pool setup is established once `connect` method of the `Connection` is called.
+`connect` method is called automatically if you setup your connection using `createConnection` function.
+Disconnection (closing all connections in the pool) is made when `close` is called.
+Generally, you must create connection only once in your application bootstrap,
+and close it after you completely finished working with the database.
+In practice, if you are building a backend for your site and your backend server always stays running -
+you never close a connection.
 
-Most of the times you want to store your connection options in a separate configuration file.
-It makes it convenient and easy to manage.
-TypeORM supports multiple configuration sources.
-You only need to create a `ormconfig.[format]` file in the root directory of your application (near `package.json`),
-put your configuration there and in your app call `createConnection()` without any configuration passed:
+## Criando uma nova Connection
+
+There are several ways how a connection can be created.
+The most simple and common way is to use `createConnection` and `createConnections` functions.
+
+`createConnection` creates a single connection:
 
 ```typescript
-import {createConnection} from "typeorm";
+import {createConnection, Connection} from "typeorm";
 
-// createConnection method will automatically read connection options
-// from your ormconfig file or environment variables
-const connection = await createConnection();
-```
-
-Supported ormconfig file formats are: `.json`, `.js`, `.env`, `.yml` and `.xml`.
-
-## Usando `ormconfig.json`
-
-Create `ormconfig.json` in the project root (near `package.json`). It should have the following content:
-
-```json
-{
-   "type": "mysql",
-   "host": "localhost",
-   "port": 3306,
-   "username": "test",
-   "password": "test",
-   "database": "test"
-}
-```
-
-You can specify any other options from [ConnectionOptions](./connection-options.md).
-
-If you want to create multiple connections then simply create multiple connections in a single array:
-
-```json
-[{
-   "name": "default",
-   "type": "mysql",
-   "host": "localhost",
-   "port": 3306,
-   "username": "test",
-   "password": "test",
-   "database": "test"
-}, {
-   "name": "second-connection",
-   "type": "mysql",
-   "host": "localhost",
-   "port": 3306,
-   "username": "test",
-   "password": "test",
-   "database": "test"
-}]
-```
-
-## Usando `ormconfig.js`
-
-Create `ormconfig.js` in the project root (near `package.json`). It should have following content:
-
-```javascript
-module.exports = {
-   "type": "mysql",
-   "host": "localhost",
-   "port": 3306,
-   "username": "test",
-   "password": "test",
-   "database": "test"
-}
-```
-
-You can specify any other options from [ConnectionOptions](./connection-options.md).
-If you want to create multiple connections then simply create multiple connections in a single array and return it.
-
-## Usando environment variables
-
-Create `.env` or `ormconfig.env` in the project root (near `package.json`). It should have the following content:
-
-```ini
-TYPEORM_CONNECTION = mysql
-TYPEORM_HOST = localhost
-TYPEORM_USERNAME = root
-TYPEORM_PASSWORD = admin
-TYPEORM_DATABASE = test
-TYPEORM_PORT = 3000
-TYPEORM_SYNCHRONIZE = true
-TYPEORM_LOGGING = true
-TYPEORM_ENTITIES = entity/*.js,modules/**/entity/*.js
-```
-
-List of available env variables you can set:
-
-* TYPEORM_CONNECTION
-* TYPEORM_HOST
-* TYPEORM_USERNAME
-* TYPEORM_PASSWORD
-* TYPEORM_DATABASE
-* TYPEORM_PORT
-* TYPEORM_URL
-* TYPEORM_SID
-* TYPEORM_SCHEMA
-* TYPEORM_SYNCHRONIZE
-* TYPEORM_DROP_SCHEMA
-* TYPEORM_MIGRATIONS_RUN
-* TYPEORM_ENTITIES
-* TYPEORM_MIGRATIONS
-* TYPEORM_MIGRATIONS_TABLE_NAME
-* TYPEORM_SUBSCRIBERS
-* TYPEORM_ENTITY_SCHEMAS
-* TYPEORM_LOGGING
-* TYPEORM_LOGGER
-* TYPEORM_ENTITY_PREFIX
-* TYPEORM_MAX_QUERY_EXECUTION_TIME
-* TYPEORM_ENTITIES_DIR
-* TYPEORM_MIGRATIONS_DIR
-* TYPEORM_SUBSCRIBERS_DIR
-* TYPEORM_DRIVER_EXTRA
-* TYPEORM_DEBUG
-* TYPEORM_CACHE
-* TYPEORM_CACHE_OPTIONS
-* TYPEORM_CACHE_ALWAYS_ENABLED
-* TYPEORM_CACHE_DURATION
-
-`TYPEORM_CACHE` should be boolean or string of cache type
-
-`ormconfig.env` should be used only during development.
-On production you can set all these values in real ENVIRONMENT VARIABLES.
-
-You cannot define multiple connections using an `env` file or environment variables.
-If your app has multiple connections then use alternative configuration storage format.
-
-If you need to pass a driver-specific option, e.g. `charset` for MySQL, you could use the `TYPEORM_DRIVER_EXTRA` variable in JSON format, e.g.
-```
-TYPEORM_DRIVER_EXTRA='{"charset": "utf8mb4"}'`
-```
-## Usando `ormconfig.yml`
-
-Create `ormconfig.yml` in the project root (near `package.json`). It should have the following content:
-
-```yaml
-default: # default connection
-    host: "localhost"
-    port: 3306
-    username: "test"
-    password: "test"
+const connection = await createConnection({
+    type: "mysql",
+    host: "localhost",
+    port: 3306,
+    username: "test",
+    password: "test",
     database: "test"
+});
+```
+A single `url` attribute, plus the `type` attribute, will work too.
 
-second-connection: # other connection
-    host: "localhost"
-    port: 3306
-    username: "test"
-    password: "test"
-    database: "test2"
+```js
+createConnection({
+    type: 'postgres',
+    url: 'postgres://test:test@localhost/test'
+})
 ```
 
-You can use any connection options available.
-
-## Usando `ormconfig.xml`
-
-Create `ormconfig.xml` in the project root (near `package.json`). It should have the following content:
-
-```xml
-<connections>
-    <connection type="mysql" name="default">
-        <host>localhost</host>
-        <username>root</username>
-        <password>admin</password>
-        <database>test</database>
-        <port>3000</port>
-        <logging>true</logging>
-    </connection>
-    <connection type="mysql" name="second-connection">
-        <host>localhost</host>
-        <username>root</username>
-        <password>admin</password>
-        <database>test2</database>
-        <port>3000</port>
-        <logging>true</logging>
-    </connection>
-</connections>
-```
-
-You can use any connection options available.
-
-## Which configuration file is used by Typeorm
-
-Sometimes, you may want to use multiple configurations using different formats. When calling `getConnectionOptions()`
-or attempting to use `createConnection()` without the connection options, Typeorm will attempt to load the configurations,
-in this order:
-
-1. From the environment variables. Typeorm will attempt to load the `.env` file using dotEnv if it exists. If the environment
-variables `TYPEORM_CONNECTION` or `TYPEORM_URL` are set, Typeorm will use this method.
-2. From the `ormconfig.env`.
-3. From the other `ormconfig.[format]` files, in this order: `[js, ts, json, yml, yaml, xml]`.
-
-Note that Typeorm will use the first valid method found and will not load the others. For example, Typeorm will not load the
-`ormconfig.[format]` files if the configuration was found in the environment.
-
-## Sobrescrevendo as opções do ormconfig
-
-Sometimes you want to override values defined in your ormconfig file,
-or you might to append some TypeScript / JavaScript logic to your configuration.
-
-In such cases you can load options from ormconfig and get `ConnectionOptions` built,
-then you can do whatever you want with those options, before passing them to `createConnection` function:
-
+`createConnections` creates multiple connections:
 
 ```typescript
-// read connection options from ormconfig file (or ENV variables)
-const connectionOptions = await getConnectionOptions();
+import {createConnections, Connection} from "typeorm";
 
-// do something with connectionOptions,
-// for example append a custom naming strategy or a custom logger
-Object.assign(connectionOptions, { namingStrategy: new MyNamingStrategy() });
+const connections = await createConnections([{
+    name: "default",
+    type: "mysql",
+    host: "localhost",
+    port: 3306,
+    username: "test",
+    password: "test",
+    database: "test"
+}, {
+    name: "test2-connection",
+    type: "mysql",
+    host: "localhost",
+    port: 3306,
+    username: "test",
+    password: "test",
+    database: "test2"
+}]);
+```
 
-// create a connection using modified connection options
-const connection = await createConnection(connectionOptions);
+Both these functions create `Connection` based on connection options you pass and call a `connect` method.
+You can create [ormconfig.json](./using-ormconfig.md) file in the root of your project
+and connection options will be automatically read from this file by those methods.
+Root of your project is the same level where your `node_modules` directory is.
+
+```typescript
+import {createConnection, createConnections, Connection} from "typeorm";
+
+// here createConnection will load connection options from
+// ormconfig.json / ormconfig.js / ormconfig.yml / ormconfig.env / ormconfig.xml
+// files, or from special environment variables
+const connection: Connection = await createConnection();
+
+// you can specify the name of the connection to create
+// (if you omit name it will create a connection without name specified)
+const secondConnection: Connection = await createConnection("test2-connection");
+
+// if createConnections is called instead of createConnection then
+// it will initialize and return all connections defined in ormconfig file
+const connections: Connection[] = await createConnections();
+```
+
+Different connections must have different names.
+By default, if connection name is not specified it's equal to `default`.
+Usually, you use multiple connections when you use multiple databases or multiple connection configurations.
+
+Once you created a connection you can obtain it anywhere from your app, using `getConnection` function:
+
+```typescript
+import {getConnection} from "typeorm";
+
+// can be used once createConnection is called and is resolved
+const connection = getConnection();
+
+// if you have multiple connections you can get connection by name
+const secondConnection = getConnection("test2-connection");
+```
+
+Avoid creating extra classes / services to store and manage your connections.
+This functionality is already embedded into TypeORM -
+you don't need to overengineer and create useless abstractions.
+
+## Usando `ConnectionManager`
+
+You can create connection using `ConnectionManager` class. For example:
+
+```typescript
+import {getConnectionManager, ConnectionManager, Connection} from "typeorm";
+
+const connectionManager = getConnectionManager();
+const connection = connectionManager.create({
+    type: "mysql",
+    host: "localhost",
+    port: 3306,
+    username: "test",
+    password: "test",
+    database: "test",
+});
+await connection.connect(); // performs connection
+```
+
+This is not a general way of creating a connection, but it may be useful for some users.
+For example, users who want to create connection and store its instance,
+but have to control when the actual "connection" will be established.
+Also you can create and maintain your own `ConnectionManager`:
+
+```typescript
+import {getConnectionManager, ConnectionManager, Connection} from "typeorm";
+
+const connectionManager = new ConnectionManager();
+const connection = connectionManager.create({
+    type: "mysql",
+    host: "localhost",
+    port: 3306,
+    username: "test",
+    password: "test",
+    database: "test",
+});
+await connection.connect(); // performs connection
+```
+
+But note, this way you won't be able to use `getConnection()` anymore -
+you'll need to store your connection manager instance and use `connectionManager.get` to get a connection you need.
+
+Generally avoid this method and avoid unnecessary complications in your application,
+use `ConnectionManager` only if you really think you need it.
+
+## Trabalhando com conexão
+
+Once you set your connection up, you can use it anywhere in your app using `getConnection` function:
+
+```typescript
+import {getConnection} from "typeorm";
+import {User} from "../entity/User";
+
+export class UserController {
+
+    @Get("/users")
+    getAll() {
+        return getConnection().manager.find(User);
+    }
+
+}
+```
+
+You can also use `ConnectionManager#get` to get a connection,
+but using `getConnection()` is enough in most cases.
+
+Using Connection you execute database operations with your entities,
+particularly using connection's `EntityManager` and `Repository`.
+For more information about them see [Entity Manager and Repository](working-with-entity-manager.md) documentation.
+
+But generally, you don't use `Connection` much.
+Most of the time you only create a connection and use `getRepository()` and `getManager()`
+to access your connection's manager and repositories without directly using connection object:
+
+```typescript
+import {getManager, getRepository} from "typeorm";
+import {User} from "../entity/User";
+
+export class UserController {
+
+    @Get("/users")
+    getAll() {
+        return getManager().find(User);
+    }
+
+    @Get("/users/:id")
+    getAll(@Param("id") userId: number) {
+        return getRepository(User).findOne(userId);
+    }
+
+}
 ```
